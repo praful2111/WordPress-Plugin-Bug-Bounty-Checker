@@ -1,0 +1,110 @@
+# ============================================================
+# WordPress Plugin Bug Bounty Checker — GitHub Actions
+# ============================================================
+#
+# HOW TO USE:
+#   Copy this file to your WordPress plugin repo at:
+#   .github/workflows/security-check.yml
+#
+# The checker runs on every push and pull request.
+# The build FAILS if any CRITICAL or HIGH findings are found.
+# Reports are uploaded as artifacts (downloadable from the Actions tab).
+# ============================================================
+
+name: WordPress Plugin Security Check
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  security-scan:
+    name: Security & Performance Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      # ── 1. Check out the plugin source ────────────────────────
+      - name: Checkout plugin
+        uses: actions/checkout@v4
+
+      # ── 2. Set up PHP ─────────────────────────────────────────
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          tools: composer
+
+      # ── 3. Set up Python ──────────────────────────────────────
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      # ── 4. Clone the bug bounty checker ───────────────────────
+      - name: Clone WP Bug Bounty Checker
+        run: |
+          git clone https://github.com/YOUR_ORG/bug-b.git /tmp/bug-b
+          # If not using a separate repo, adjust the path above to where
+          # check.py lives in your CI environment.
+
+      # ── 5. Install checker dependencies ───────────────────────
+      - name: Install checker tools
+        run: |
+          cd /tmp/bug-b
+          bash tools/install.sh
+
+      # ── 6. Run the security scan ──────────────────────────────
+      - name: Run security scan
+        id: scan
+        run: |
+          python3 /tmp/bug-b/check.py \
+            --dir "${{ github.workspace }}" \
+            --format html,json,md \
+            --output "${{ github.workspace }}/security-report" \
+            --fail-on high \
+            --skip phpstan \
+            --timeout 120
+        # Exit code 1 if CRITICAL or HIGH findings are found.
+        # Change --fail-on to: critical (strictest) | high | medium | low | none (never fail)
+
+      # ── 7. Upload report as artifact ──────────────────────────
+      - name: Upload security report
+        if: always()   # Upload even if the scan step failed
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-report-${{ github.run_number }}
+          path: ${{ github.workspace }}/security-report/
+          retention-days: 30
+
+      # ── 8. Post summary to PR / job summary ───────────────────
+      - name: Post scan summary
+        if: always()
+        run: |
+          if [ -f "${{ github.workspace }}/security-report/report.md" ]; then
+            echo "## WordPress Plugin Security Report" >> $GITHUB_STEP_SUMMARY
+            cat "${{ github.workspace }}/security-report/report.md" >> $GITHUB_STEP_SUMMARY
+          fi
+
+      # ── 9. (Optional) Comment findings on the Pull Request ────
+      - name: Comment on PR
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const reportPath = '${{ github.workspace }}/security-report/report.md';
+            if (!fs.existsSync(reportPath)) return;
+            let body = fs.readFileSync(reportPath, 'utf8');
+            // Truncate if too long for a PR comment (GitHub limit: 65536 chars)
+            if (body.length > 60000) {
+              body = body.slice(0, 60000) + '\n\n...(truncated, download full report from artifacts)';
+            }
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: body,
+            });

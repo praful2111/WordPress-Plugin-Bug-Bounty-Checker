@@ -1,0 +1,170 @@
+rules:
+  - id: wp-sqli-direct-query-get
+    patterns:
+      - pattern: $WPDB->query("..." . $_GET[$KEY])
+      - pattern: $WPDB->query("..." . $_POST[$KEY])
+      - pattern: $WPDB->query("..." . $_REQUEST[$KEY])
+    message: "SQLi: Direct $wpdb->query() with unescaped user input - use $wpdb->prepare()"
+    severity: ERROR
+    languages: [php]
+    metadata:
+      category: security
+      cwe: CWE-89
+      cvss: 9.8
+
+  - id: wp-sqli-get-results
+    patterns:
+      - pattern: $WPDB->get_results("..." . $_GET[$KEY])
+      - pattern: $WPDB->get_results("..." . $_POST[$KEY])
+      - pattern: $WPDB->get_results("..." . $_REQUEST[$KEY])
+    message: "SQLi: $wpdb->get_results() with unescaped user input"
+    severity: ERROR
+    languages: [php]
+    metadata:
+      category: security
+      cwe: CWE-89
+
+  - id: wp-unescaped-echo-superglobal
+    pattern-either:
+      - pattern: echo $_GET[$KEY]
+      - pattern: echo $_POST[$KEY]
+      - pattern: echo $_REQUEST[$KEY]
+      - pattern: echo $_COOKIE[$KEY]
+      - pattern: print $_GET[$KEY]
+      - pattern: print $_POST[$KEY]
+    message: "XSS: Unescaped superglobal echoed directly"
+    severity: ERROR
+    languages: [php]
+    metadata:
+      category: security
+      cwe: CWE-79
+      cvss: 6.1
+
+  - id: wp-unserialize-user-input
+    pattern-either:
+      - pattern: unserialize($_GET[$KEY])
+      - pattern: unserialize($_POST[$KEY])
+      - pattern: unserialize($_REQUEST[$KEY])
+      - pattern: unserialize($_COOKIE[$KEY])
+      - pattern: unserialize(base64_decode($_REQUEST[$KEY]))
+      - pattern: unserialize(base64_decode($_POST[$KEY]))
+    message: "PHP Object Injection: unserialize() on user-controlled input"
+    severity: ERROR
+    languages: [php]
+    metadata:
+      category: security
+      cwe: CWE-502
+      cvss: 9.8
+
+  - id: wp-eval-user-input
+    pattern-either:
+      - pattern: eval($_GET[$KEY])
+      - pattern: eval($_POST[$KEY])
+      - pattern: eval($_REQUEST[$KEY])
+      - pattern: eval(base64_decode(...))
+      - pattern: eval(gzinflate(...))
+      - pattern: eval(str_rot13(...))
+    message: "RCE: eval() on user input or obfuscated payload"
+    severity: ERROR
+    languages: [php]
+    metadata:
+      category: security
+      cwe: CWE-95
+      cvss: 10.0
+
+  - id: wp-rest-api-open-permission
+    patterns:
+      - pattern: |
+          register_rest_route($NS, $ROUTE, ['permission_callback' => '__return_true', ...])
+    message: "REST API route with no authentication (permission_callback returns true)"
+    severity: WARNING
+    languages: [php]
+    metadata:
+      category: security
+      cwe: CWE-284
+
+  - id: wp-options-autoload-yes
+    patterns:
+      - pattern: add_option($NAME, $VALUE, $DEPRECATED, "yes")
+      - pattern: add_option($NAME, $VALUE, "", "yes")
+    message: "Performance: Option registered with autoload=yes - loaded on every page"
+    severity: WARNING
+    languages: [php]
+    metadata:
+      category: performance
+
+  - id: wp-posts-per-page-unlimited
+    pattern-either:
+      - pattern: new WP_Query(['posts_per_page' => -1, ...])
+      - pattern: get_posts(['numberposts' => -1, ...])
+    message: "Performance: posts_per_page=-1 loads ALL posts - add a reasonable limit"
+    severity: WARNING
+    languages: [php]
+    metadata:
+      category: performance
+
+  - id: wp-order-by-rand
+    patterns:
+      - pattern: new WP_Query(['orderby' => 'rand', ...])
+    message: "Performance: ORDER BY RAND() forces full table scan - use alternative sampling"
+    severity: WARNING
+    languages: [php]
+    metadata:
+      category: performance
+
+  - id: wp-arbitrary-file-read
+    pattern-either:
+      - pattern: file_get_contents($_GET[$KEY])
+      - pattern: file_get_contents($_POST[$KEY])
+      - pattern: file_get_contents($_REQUEST[$KEY])
+      - pattern: readfile($_GET[$KEY])
+      - pattern: readfile($_POST[$KEY])
+    message: "LFI/SSRF: file_get_contents/readfile with user-controlled path"
+    severity: ERROR
+    languages: [php]
+    metadata:
+      category: security
+      cwe: CWE-22
+      cvss: 7.5
+
+  - id: wp-system-command-injection
+    pattern-either:
+      - pattern: system($_GET[$KEY])
+      - pattern: system($_POST[$KEY])
+      - pattern: exec($_GET[$KEY])
+      - pattern: exec($_POST[$KEY])
+      - pattern: shell_exec($_GET[$KEY])
+      - pattern: shell_exec($_POST[$KEY])
+      - pattern: passthru($_GET[$KEY])
+      - pattern: passthru($_POST[$KEY])
+    message: "RCE: System command with user-controlled input"
+    severity: ERROR
+    languages: [php]
+    metadata:
+      category: security
+      cwe: CWE-78
+      cvss: 10.0
+
+  - id: wp-open-redirect
+    patterns:
+      - pattern: wp_redirect($_GET[$KEY])
+      - pattern: wp_redirect($_POST[$KEY])
+      - pattern: wp_redirect($_REQUEST[$KEY])
+    message: "Open Redirect: wp_redirect() with user-controlled URL - use wp_safe_redirect()"
+    severity: WARNING
+    languages: [php]
+    metadata:
+      category: security
+      cwe: CWE-601
+
+  - id: wp-hardcoded-credentials
+    pattern-either:
+      - pattern: $PASSWORD = "..."
+      - pattern: $SECRET = "..."
+      - pattern: $API_KEY = "..."
+    message: "Hardcoded credential pattern detected - verify this is not a real secret"
+    severity: WARNING
+    languages: [php]
+    metadata:
+      category: security
+      cwe: CWE-798

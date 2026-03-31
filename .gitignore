@@ -1,0 +1,10 @@
+workspace/downloads/
+workspace/extracted/
+workspace/results/
+reports/
+tools/vendor/
+tools/composer.lock
+stubs/
+__pycache__/
+*.pyc
+.env

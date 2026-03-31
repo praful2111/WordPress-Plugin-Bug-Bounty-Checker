@@ -1,0 +1,16 @@
+parameters:
+    level: 5
+    reportUnmatchedIgnoredErrors: false
+    ignoreErrors:
+        - '#Undefined variable: \$wpdb#'
+        - '#Undefined variable: \$wp_version#'
+        - '#Undefined variable: \$post#'
+        - '#Call to an undefined function#'
+        - '#Class .* not found#'
+        - '#Constant .* not defined#'
+        - '#PHPDoc tag .* contains unknown type#'
+    excludePaths:
+        - '*/vendor/*'
+        - '*/node_modules/*'
+        - '*/tests/*'
+        - '*/test/*'

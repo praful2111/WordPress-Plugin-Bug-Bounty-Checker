@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<ruleset name="WP-BugBounty-Performance">
+    <description>Performance-focused PHPCS ruleset for WordPress plugin auditing</description>
+
+    <rule ref="WordPress.DB.SlowDBQuery"/>
+    <rule ref="WordPress.WP.PostsPerPage"/>
+    <rule ref="WordPress.WP.CronInterval"/>
+    <rule ref="WordPress.WP.DiscouragedConstants"/>
+    <rule ref="WordPress.WP.EnqueuedResources"/>
+    <rule ref="WordPress.WP.EnqueuedResourceParameters"/>
+
+    <rule ref="WordPressVIPMinimum.Performance.CacheValueOverride"/>
+    <rule ref="WordPressVIPMinimum.Performance.FetchingRemoteData"/>
+    <rule ref="WordPressVIPMinimum.Performance.LowExpiryCacheTime"/>
+    <rule ref="WordPressVIPMinimum.Performance.NoPaging"/>
+    <rule ref="WordPressVIPMinimum.Performance.OrderByRand"/>
+    <rule ref="WordPressVIPMinimum.Performance.RegexpCompare"/>
+    <rule ref="WordPressVIPMinimum.Performance.RemoteRequestTimeout"/>
+    <rule ref="WordPressVIPMinimum.Performance.TaxonomyMetaInOptions"/>
+    <rule ref="WordPressVIPMinimum.Performance.WPQueryParams"/>
+
+    <arg name="extensions" value="php"/>
+</ruleset>

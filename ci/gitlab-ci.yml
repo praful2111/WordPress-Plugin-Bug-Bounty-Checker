@@ -1,0 +1,77 @@
+# ============================================================
+# WordPress Plugin Bug Bounty Checker — GitLab CI/CD
+# ============================================================
+#
+# HOW TO USE:
+#   Copy this file to your WordPress plugin repo as:
+#   .gitlab-ci.yml
+#   (or include it from an existing .gitlab-ci.yml)
+#
+# ============================================================
+
+stages:
+  - security
+
+variables:
+  CHECKER_DIR: "/tmp/bug-b"
+  REPORT_DIR: "$CI_PROJECT_DIR/security-report"
+  # Change to 'critical' to only fail on critical issues
+  FAIL_ON: "high"
+
+wp-security-scan:
+  stage: security
+  image: ubuntu:22.04
+
+  before_script:
+    # Install system dependencies
+    - apt-get update -qq
+    - apt-get install -y -qq php8.1 php8.1-cli php8.1-xml php8.1-mbstring
+        curl unzip git python3 python3-pip composer 2>/dev/null
+
+    # Clone the bug bounty checker
+    - git clone https://github.com/YOUR_ORG/bug-b.git $CHECKER_DIR
+    # If checker lives in the same repo, use: cp -r . $CHECKER_DIR
+
+    # Install checker tools
+    - cd $CHECKER_DIR && bash tools/install.sh
+
+  script:
+    - python3 $CHECKER_DIR/check.py
+        --dir "$CI_PROJECT_DIR"
+        --format html,json,md
+        --output "$REPORT_DIR"
+        --fail-on "$FAIL_ON"
+        --skip phpstan
+        --timeout 120
+
+  after_script:
+    # Always print summary regardless of pass/fail
+    - |
+      if [ -f "$REPORT_DIR/report.md" ]; then
+        echo "=== Security Report Summary ==="
+        head -60 "$REPORT_DIR/report.md"
+      fi
+
+  artifacts:
+    name: "security-report-$CI_COMMIT_SHORT_SHA"
+    when: always       # Upload even if scan fails
+    expire_in: 30 days
+    paths:
+      - security-report/
+    reports:
+      # Expose the JSON as a GitLab security report (shows in MR Security tab)
+      # Requires GitLab Ultimate for full MR integration
+      # sast: security-report/report.json
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "master"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+
+  # Allow the job to fail without blocking the pipeline (optional)
+  # Remove this line to make the pipeline hard-fail on security issues
+  # allow_failure: true
+
+  tags:
+    - docker   # Remove if not using tagged runners
